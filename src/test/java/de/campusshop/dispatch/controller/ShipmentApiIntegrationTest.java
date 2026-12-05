@@ -2,7 +2,6 @@ package de.campusshop.dispatch.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -12,9 +11,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
@@ -95,6 +94,9 @@ class ShipmentApiIntegrationTest {
             mvc.perform(get("/shipments/"+ shipmentRef))
                     .andExpect(status().isNotFound());
 
+            mvc.perform(get("/shipments/" + shipmentRef + "/manifest"))
+                    .andExpect(status().isNotFound());
+
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
@@ -105,7 +107,7 @@ class ShipmentApiIntegrationTest {
 
         String missingCarrierId = """
                 {
-                "manifestNo": "MANI-TEST-007",
+                "manifestNo": "MANI-TEST-008",
                 "carrier": {
                 "name": "Test Carrier",
                 "contactEmail": "gandalf@gondor.com"
@@ -124,7 +126,7 @@ class ShipmentApiIntegrationTest {
                 {
                 "manifestNo": "MANI-TEST-007",
                 "carrier": {
-                "carrierId": "CARRIER-1",
+                "carrierId": "CARRIER-INV",
                 "name": "Test Carrier",
                 "contactEmail": "saruman-the-stinky"
                 },
@@ -140,9 +142,9 @@ class ShipmentApiIntegrationTest {
 
         String emptyParcels = """
                 {
-                "manifestNo": "MANI-TEST-007",
+                "manifestNo": "MANI-TEST-006",
                 "carrier": {
-                "carrierId": "CARRIER-1",
+                "carrierId": "CARRIER-INV",
                 "name": "Test Carrier",
                 "contactEmail": "gandalf@gondor.com"
                 },
@@ -155,9 +157,9 @@ class ShipmentApiIntegrationTest {
 
         String invalidWeight = """
                 {
-                "manifestNo": "MANI-TEST-007",
+                "manifestNo": "MANI-TEST-005",
                 "carrier": {
-                "carrierId": "CARRIER-1",
+                "carrierId": "CARRIER-INV",
                 "name": "Test Carrier",
                 "contactEmail": "gandalf@gondor.com"
                 },
@@ -183,15 +185,27 @@ class ShipmentApiIntegrationTest {
                             .content(invalidEmail))
                             .andExpect(status().isBadRequest());
 
+            mvc.perform(get("/carriers/CARRIER-INV/shipments"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(0)));
+
             mvc.perform(post("/dispatch/manifests")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(emptyParcels))
                             .andExpect(status().isBadRequest());
 
+            mvc.perform(get("/carriers/CARRIER-INV/shipments"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(0)));
+
             mvc.perform(post("/dispatch/manifests")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(invalidWeight))
                             .andExpect(status().isBadRequest());
+
+            mvc.perform(get("/carriers/CARRIER-INV/shipments"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(0)));
 
         } catch (Exception e) {
             throw new RuntimeException(e);
@@ -205,7 +219,7 @@ class ShipmentApiIntegrationTest {
                 {
                 "manifestNo": "MANI-TEST-007",
                 "carrier": {
-                "carrierId": "CARRIER-1",
+                "carrierId": "CARRIER-67",
                 "name": "Test Carrier",
                 "contactEmail": "gandalf@gondor.com"
                 },
@@ -230,6 +244,11 @@ class ShipmentApiIntegrationTest {
                             .content(jsonManifest))
                             .andExpect(status().isConflict())
                             .andExpect(jsonPath("$.errorCode").value("DUPLICATE_MANIFEST"));
+
+            mvc.perform(get("/carriers/CARRIER-67/shipments"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(1)));
+
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
